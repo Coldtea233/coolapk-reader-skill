@@ -1,0 +1,39 @@
+name: Publish Coolapk Reader v1.0.0
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: coolapk-reader-release-v1.0.0
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Package skill
+        run: |
+          node --check scripts/coolapk.mjs
+          mkdir coolapk-reader
+          cp -R SKILL.md references scripts coolapk-reader/
+          zip -qr coolapk-reader.zip coolapk-reader
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo 'Release v1.0.0 already exists.'
+            exit 0
+          fi
+          gh release create v1.0.0 coolapk-reader.zip \
+            --target "$GITHUB_SHA" \
+            --title 'Coolapk Reader v1.0.0' \
+            --notes '首个版本。支持按关键词查找酷安帖子，通过分享链接读取正文、图片链接和可见评论，也可使用 Coolapk Desktop 的只读本机接口。解压后将 coolapk-reader 文件夹放入 ~/.codex/skills/。'
